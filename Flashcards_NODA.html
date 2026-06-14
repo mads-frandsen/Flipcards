@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Flashcards · NODA-eksamen</title>
+<style>
+  :root{
+    --bg:#E9ECE4; --surface:#FFFFFF; --ink:#19211C; --muted:#6A726A;
+    --green:#1F5C3D; --green-soft:#E3EEE7;
+    --blue:#1E4E6B; --blue-soft:#E2EBF1;
+    --amber:#8A5A0E; --amber-soft:#F2E9D8;
+    --line:#D6DACE; --shadow:rgba(25,33,28,.14);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased; line-height:1.5;
+    display:flex; flex-direction:column; min-height:100dvh;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .wrap{width:100%; max-width:560px; margin:0 auto; padding:18px 16px 24px; display:flex; flex-direction:column; flex:1}
+
+  header{margin-bottom:14px}
+  .kicker{font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--green); font-weight:700}
+  h1{font-size:22px; font-weight:800; letter-spacing:-.02em; margin-top:2px}
+  .sub{font-size:13px; color:var(--muted); margin-top:2px}
+
+  .chips{display:flex; gap:7px; flex-wrap:wrap; margin:14px 0 6px}
+  .chip{
+    border:1px solid var(--line); background:var(--surface); color:var(--muted);
+    font-size:13px; font-weight:600; padding:7px 13px; border-radius:999px; cursor:pointer;
+    transition:.15s; -webkit-tap-highlight-color:transparent;
+  }
+  .chip[aria-pressed="true"]{background:var(--ink); color:#fff; border-color:var(--ink)}
+  .chip:focus-visible{outline:2px solid var(--green); outline-offset:2px}
+
+  .meta{display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--muted); margin:10px 2px 8px}
+  .meta b{color:var(--ink); font-variant-numeric:tabular-nums}
+  .progress{height:4px; background:var(--line); border-radius:99px; overflow:hidden; margin:0 2px 14px}
+  .progress span{display:block; height:100%; background:var(--green); width:0; transition:width .25s}
+
+  /* card */
+  .stage{position:relative; display:flex; justify-content:center; margin-top:4px; perspective:1400px}
+  .stage::before,.stage::after{ content:""; position:absolute; inset:0 10px; border-radius:20px; background:var(--surface);
+    border:1px solid var(--line); z-index:0; pointer-events:none}
+  .stage::before{transform:translateY(14px) scale(.97); opacity:.55}
+  .stage::after{transform:translateY(7px) scale(.985); opacity:.8}
+
+  .card{position:relative; z-index:2; width:100%; height:360px; cursor:pointer;
+    transform-style:preserve-3d; transition:transform .5s cubic-bezier(.4,.0,.2,1), height .3s ease;
+    -webkit-tap-highlight-color:transparent}
+  .card.flipped{transform:rotateY(180deg)}
+  .face{position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden;
+    background:var(--surface); border:1px solid var(--line); border-radius:20px;
+    box-shadow:0 10px 30px -12px var(--shadow); padding:24px 22px;
+    display:flex; flex-direction:column; overflow-y:auto; -webkit-overflow-scrolling:touch}
+  .back{transform:rotateY(180deg)}
+
+  .tag{align-self:flex-start; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
+    padding:5px 10px; border-radius:7px}
+  .tag.Salg{background:var(--green-soft); color:var(--green)}
+  .tag.Projektledelse{background:var(--blue-soft); color:var(--blue)}
+  .tag.Tværgående{background:var(--amber-soft); color:var(--amber)}
+  .knownmark{margin-left:auto; font-size:12px; font-weight:700; color:var(--green); display:none}
+  .card.is-known .knownmark{display:inline}
+
+  .deepbtn{margin-left:auto; width:30px; height:30px; flex:none; border-radius:50%;
+    border:1.5px solid var(--green); background:var(--green-soft); color:var(--green);
+    font-size:17px; font-weight:800; line-height:1; cursor:pointer; transition:.15s;
+    -webkit-tap-highlight-color:transparent; font-family:Georgia,serif}
+  .deepbtn:hover{background:var(--green); color:#fff}
+  .deepbtn[aria-expanded="true"]{background:var(--green); color:#fff}
+  .deepbtn:focus-visible{outline:2px solid var(--green); outline-offset:2px}
+  .deep{max-height:0; overflow:hidden; opacity:0; transition:max-height .35s ease, opacity .3s ease, margin .3s;
+    border-left:3px solid var(--green); padding-left:0; margin-top:0}
+  .deep.open{max-height:900px; opacity:1; padding-left:13px; margin-top:14px}
+  .deep-label{font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--green); font-weight:700; margin-bottom:5px}
+  #deeptext{font-size:14.5px; line-height:1.55; color:var(--ink)}
+
+  .toprow{display:flex; align-items:center; gap:8px}
+  .qa{flex:1; display:flex; flex-direction:column; justify-content:center}
+  .back .qa{justify-content:flex-start}
+  .label{font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:700; margin-bottom:10px}
+  .front .term{font-size:25px; font-weight:800; letter-spacing:-.02em; line-height:1.25}
+  .back .answer{font-size:18px; font-weight:500; line-height:1.5}
+  .hint{font-size:12px; color:var(--muted); text-align:center; margin-top:16px}
+
+  /* controls */
+  .controls{display:flex; gap:10px; margin-top:16px}
+  .btn{flex:1; border:1px solid var(--line); background:var(--surface); color:var(--ink);
+    font-size:15px; font-weight:700; padding:14px; border-radius:13px; cursor:pointer;
+    transition:.12s; -webkit-tap-highlight-color:transparent}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:var(--green); color:#fff; border-color:var(--green); flex:1.4}
+  .btn:focus-visible{outline:2px solid var(--green); outline-offset:2px}
+  .btn:disabled{opacity:.4; cursor:default}
+
+  .util{display:flex; gap:10px; margin-top:10px}
+  .util .btn{font-size:14px; padding:12px; font-weight:600}
+  .footrow{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:14px}
+  .toggle{display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); cursor:pointer; user-select:none}
+  .toggle input{accent-color:var(--green); width:16px; height:16px}
+  .reset{background:none; border:none; color:var(--muted); font-size:13px; text-decoration:underline; cursor:pointer; padding:4px}
+  .reset:hover{color:var(--ink)}
+  .reset:focus-visible{outline:2px solid var(--green); outline-offset:2px}
+
+  .done{text-align:center; padding:40px 20px}
+  .done h2{font-size:20px; margin-bottom:8px}
+  .done p{color:var(--muted); font-size:14px}
+
+  @media (prefers-reduced-motion: reduce){
+    .card{transition:opacity .2s}
+    .card.flipped{transform:none}
+    .back{transform:none; opacity:0; pointer-events:none}
+    .card.flipped .back{opacity:1; pointer-events:auto}
+    .card.flipped .front{opacity:0}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">Salg II &amp; Projektledelse</div>
+    <h1>Flashcards · NODA-eksamen</h1>
+    <div class="sub">Tryk på kortet for at vende · swipe for næste</div>
+  </header>
+
+  <div class="chips" id="chips" role="group" aria-label="Filtrér på emne"></div>
+
+  <div class="meta">
+    <span>Kort <b id="pos">1</b> / <b id="total">40</b></span>
+    <span>Kan: <b id="knownCount">0</b></span>
+  </div>
+  <div class="progress"><span id="bar"></span></div>
+
+  <div class="stage" id="stage">
+    <div class="card" id="card" tabindex="0" role="button" aria-label="Flashcard, tryk for at vende">
+      <div class="face front">
+        <div class="toprow"><span class="tag" id="ftag">Salg</span><span class="knownmark">✓ kan</span></div>
+        <div class="qa"><div class="label">Spørgsmål</div><div class="term" id="front">…</div></div>
+        <div class="hint">Tryk for at se svaret</div>
+      </div>
+      <div class="face back">
+        <div class="toprow">
+          <span class="tag" id="btag">Salg</span>
+          <button class="deepbtn" id="deepbtn" type="button" aria-expanded="false" title="Uddyb">!</button>
+        </div>
+        <div class="qa">
+          <div class="label">Svar</div>
+          <div class="answer" id="back">…</div>
+          <div class="deep" id="deep"><div class="deep-label">Uddybning</div><div id="deeptext"></div></div>
+        </div>
+        <div class="hint">Tryk for at vende tilbage · (!) for at uddybe</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="prev">← Forrige</button>
+    <button class="btn primary" id="flip">Vend</button>
+    <button class="btn" id="next">Næste →</button>
+  </div>
+  <div class="util">
+    <button class="btn" id="known">Marker som “kan”</button>
+    <button class="btn" id="shuffle">🔀 Bland</button>
+  </div>
+  <div class="footrow">
+    <label class="toggle"><input type="checkbox" id="hideKnown"> Skjul dem jeg kan</label>
+    <button class="reset" id="reset" type="button">Nulstil fremgang</button>
+  </div>
+</div>
+
+<script>
+const CARDS = [
+  // SALG
+  ["Salg","Hvad står SPIN for?","Situation, Problem, Implication (konsekvens), Need-payoff (behov-udbytte). En spørgeteknik der får kunden til selv at indse behovet.","De fire bygger oven på hinanden: Situation kortlægger fakta, Problem finder smertepunkter, Implication gør problemet større ved at vise konsekvenserne, og Need-payoff får kunden til selv at sætte ord på værdien af en løsning. Pointen er, at kunden overbeviser sig selv — du sælger ikke, du spørger."],
+  ["Salg","Hvad er ADAPT?","Assessment, Discovery, Activation, Projection, Transition. En bred spørgeteknik til behovsafdækning.","Assessment = afdæk fakta og situation. Discovery = find problemet. Activation = gør konsekvensen af problemet tydelig. Projection = få kunden til at se værdien af at løse det. Transition = bevæg samtalen videre mod præsentationen. ADAPT og SPIN gør det samme — afdække før man sælger — men ADAPT har et ekstra trin (Transition), der binder afdækning og løsning sammen."],
+  ["Salg","Hvad står LAARC for?","Listen, Acknowledge, Assess, Respond, Confirm. Struktur til at håndtere indvendinger uden at afbryde.","Det vigtigste trin er Assess: vurder om indvendingen er reel, et røgslør eller en misforståelse, FØR du svarer. Den klassiske fejl er at hoppe direkte til Respond og argumentere imod, før kunden er færdig. Confirm til sidst sikrer, at indvendingen faktisk er ude af verden, så den ikke dukker op igen ved lukningen."],
+  ["Salg","Hvad er LSCPA (alternativ til LAARC)?","Listen, Share, Clarify, Problem-solve, Ask for action. Søstermodel til indvendingshåndtering.","Forskellen fra LAARC: LSCPA er mere løsningsorienteret (Problem-solve) og slutter med en konkret handling (Ask for action), mens LAARC lægger mere vægt på at vurdere indvendingens gyldighed (Assess). Hvis eksaminator spørger til alternativer til LAARC, er det her, du peger hen — begge virker, valget er en smagssag."],
+  ["Salg","Hvad betyder EFU / FAB?","Egenskaber, Fordele, Udbytte. Oversæt produktets egenskab til et konkret udbytte for kunden.","Egenskab = hvad produktet ER (en terminskontrakt). Fordel = hvad den GØR (låser kursen fast). Udbytte = hvad kunden FÅR ud af det (NODA kan budgettere sikkert trods udsving i pundet). Kunden køber udbyttet, ikke egenskaben — derfor skal du altid ende ved “hvad får NODA ud af det”."],
+  ["Salg","Hvad er en trial close?","Et temperatur-spørgsmål undervejs: “Hvordan lyder det indtil videre?” Tester kundens holdning før man lukker.","En trial close beder ikke om ordren — den tjekker bare temperaturen. Får du et positivt svar, kan du bevæge dig mod commitment. Får du tøven, har du fanget en skjult indvending tidligt, mens du stadig kan nå at adressere den. Det er din sikkerhedsventil mod at lukke for tidligt."],
+  ["Salg","Hvad er creeping commitment?","Kunden forpligter sig gradvist gennem hele salgsprocessen — ikke kun til sidst. Derfor: bliv involveret tidligt.","I store B2B-salg sker beslutningen ikke i ét “ja” til sidst, men som en række små forpligtelser undervejs (et møde, et dokument, en intern anbefaling). Konsekvensen for dig: kom tidligt ind i kundens proces — er du først involveret, når de skal vælge bank, er toget ofte kørt."],
+  ["Salg","Nævn 4 traditionelle lukketeknikker","Minor point close, assumptive close, standing room only og benefit-in-reserve.","Minor point: få kunden til at vælge en lille detalje (“blå eller rød?”), så selve købet bliver underforstået. Assumptive: tal som om aftalen er i hus (“når aftalen er underskrevet, sker der…”). Standing room only: skab et mildt tidspres. Benefit-in-reserve: gem en lille fordel til at lukke med (“bestiller du i dag, får du…”). Brug dem varsomt — se kortet om hvorfor hårde teknikker er risikable i B2B."],
+  ["Salg","Nævn mindst 4 indvendingsmetoder","Direkte/indirekte benægtelse, kompensationsmetoden, henvisning (feel-felt-found), boomerang, anerkendelse, udskydelse.","Vælg metode efter indvendingens type: direkte/indirekte benægtelse kun ved faktuelle fejl (vær forsigtig — direkte benægtelse kan virke konfronterende). Kompensation når der er en reel ulempe, du opvejer med en fordel. Henvisning (feel-felt-found) trækker på en anden kundes erfaring. Boomerang vender ulempen til en grund til at købe. Udskydelse er din go-to ved prisindvendinger."],
+  ["Salg","Bedste tilgang til en prisindvending?","Udskyd prisen til værdien er etableret, og brug kompensation: samlet løsning vs. konkurrentens enkeltpris.","Pris nævnes sjældent som den egentlige grund til at skifte bank — relationen vægter højere. Fælden er at gå i forsvar på selve tallet. Flyt i stedet samtalen til den samlede værdi: fast rådgiver, specialister under ét tag, ESG-sparring. Du sammenligner en helhed med konkurrentens enkeltpris, ikke kurs mod kurs."],
+  ["Salg","Retention vs. development?","Retention = holde på kunden. Development = udvide samarbejdet med mer- og krydssalg.","NODA er i begge faser på én gang: de skal fastholdes (retention), OG der er oplagt vækst i samarbejdet (development) i takt med UK-ekspansionen — flere produkter, valuta, ESG. Derfor er proaktivitet nøglen: hvert nyt behov er både en risiko (en konkurrent kan tage det) og en mulighed (mersalg)."],
+  ["Salg","Hvorfor fastholde frem for at skaffe nye kunder?","Det er billigere at beholde end at skaffe nye, og loyale kunder køber mere over tid (højere livstidsværdi).","En eksisterende kunde kender man, har en relation til og kan udvide samarbejdet med uden de store anskaffelsesomkostninger. Jyske Banks egen logik passer her: relationen giver først for alvor afkast på den lange bane. Derfor giver det mening at investere i at holde på NODA frem for kun at jage nye kunder."],
+  ["Salg","Transaktion vs. partnerskab?","Transaktion = enkelthandel, pris i fokus. Partnerskab = langsigtet, tillid og fælles værdiskabelse.","Forholdet bevæger sig typisk fra enkeltstående handler → et funktionelt samarbejde → et strategisk partnerskab. Jo længere op ad trappen, jo mindre handler det om pris og jo mere om tillid og fælles mål. Målet med NODA er toppen af trappen — at de oplever banken som en uundværlig partner i deres vækst, ikke en leverandør de shopper rundt efter."],
+  ["Salg","Hvorfor IKKE hårde lukketeknikker i store B2B-salg?","Forskning på 35.000 opkald: hårde teknikker virker dårligt ved komplekse salg og skader tilliden.","Forskningen (bag SPIN) viste, at lukketeknikker kan hjælpe ved små, simple salg — men ved store, komplekse salg sænker de faktisk succesraten. Bliver kunden mistænksom om, at du manipulerer, mister du tilliden og dermed kunden. I en bankrelation, hvor tillid er hele forretningen, er naturlige næste skridt langt stærkere end pres."],
+  ["Salg","De fire kundetyper (social styles)?","Analytiker, driver, udtryksfuld og elskværdig — tilpas præsentationen til typen.","Analytikeren vil have tal, referencer og detaljer (NODA's CFO). Driveren vil have det skarpt, professionelt og hurtigt til pointen (ofte ledelsen). Den udtryksfulde kan lide energi, vision og billeder. Den elskværdige vil have ro, relation og mennesker. Læser du typen og tilpasser din præsentation, rammer du langt bedre — og det viser overskud at nævne til eksamen."],
+  ["Salg","Mødeforberedelse — de fire ting?","Research, mål, agenda og scenarier. Aldrig en standardagenda.","Research = regnskab, branche, kundens strategi og hvem der bestemmer. Mål = ét realistisk mål for mødet (afdæk behov + aftal næste skridt — ikke “sælg en eksportkredit”). Agenda = tilpasset og sendt på forhånd, så kunden kan forberede sig. Scenarier = tænk indvendinger og spørgsmål igennem på forhånd, så du ikke bliver overrasket."],
+  ["Salg","SPIN — giv et Implication-spørgsmål til NODA","“Hvad betyder det for jeres marginer, hvis pundet svinger 10 %?”","Implication-spørgsmål gør problemet større og mere konkret, så kunden selv mærker, hvorfor det skal løses. Hele SPIN-kæden til NODA kunne være: Situation (“Hvor mange markeder eksporterer I til?”) → Problem (“Oplever I udfordringer med valutaudsving?”) → Implication (spørgsmålet her) → Need-payoff (“Ville en fast kurs gøre budgetteringen lettere?”)."],
+  // PROJEKTLEDELSE
+  ["Projektledelse","Projektets fire faser?","Initiering, planlægning, gennemførelse og afslutning/evaluering.","Initiering: hvorfor projektet, mål og idé. Planlægning: organisering, plan, interessenter, risiko. Gennemførelse: de konkrete tiltag føres ud i livet. Afslutning/evaluering: måling mod mål og opsamling af læring. I NODA-casen svarer faserne til kickoff → planlægning/specialistinddragelse → implementering af pakker → NPS-måling og læringsrapport."],
+  ["Projektledelse","Stacey-diagrammets to akser?","Enighed om målet + sikkerhed/forudsigelighed om metoden. Giver: enkel, kompliceret, kompleks, kaotisk.","Jo mere enighed om målet og jo mere kendt metoden er, jo enklere er projektet (→ plandrevet, vandfald). Jo mere uenighed/usikkerhed, jo mere komplekst (→ iterativ/agil). NODA ligger i midten: målet er klart (fastholde kunden) og produkterne kendte, men UK-afhængigheden gør metoden usikker — derfor en fleksibel tilgang, hverken ren plan eller kaos."],
+  ["Projektledelse","Hvad er projekttrekanten?","Tid, ressourcer og leverance (kvalitet/scope). Ændrer man én, påvirkes de andre.","Trekanten tvinger til bevidste valg: kan man ikke få mere tid eller flere ressourcer, må man skære i leverancen — og omvendt. I NODA-casen er tiden bundet af UK-tidslinjen (~12 mdr.), så hvis noget skrider, justerer banken ressourcerne (flere specialisttimer) frem for at gå på kompromis med kvaliteten af rådgivningen."],
+  ["Projektledelse","Power-Interest — de fire felter?","Høj/høj = nøgleperson. Høj/lav = hold tilfreds. Lav/høj = ressource/hold informeret. Lav/lav = minimal indsats.","Modellen hjælper dig med at prioritere din tid og kommunikation. I NODA: ledelsen og CFO er nøglepersoner (tæt involvering), erhvervsdirektøren holdes tilfreds (kvartalsvis status), specialisterne er ressourcepersoner (inddrages aktivt), og konkurrenterne overvåges som ekstern trussel. Pensum har også andre interessentkort (holdning/engagement og kommunikation), hvis modstand er temaet."],
+  ["Projektledelse","Milepæl vs. aktivitet?","Milepæl = et punkt, hvor et delmål er nået. Aktivitet = arbejde, der foregår over tid.","En aktivitet har en varighed (“design eksportpakke, aug–sep”). En milepæl har ingen varighed — den markerer, at noget er nået (“pakke godkendt”). Milepæle er dine pejlemærker i Gantt-kortet: de gør det nemt at se, om projektet er på sporet, uden at drukne i alle aktiviteterne."],
+  ["Projektledelse","Hvad er den kritiske vej?","Kæden af afhængige aktiviteter, der bestemmer projektets samlede varighed.","Det er den længste kæde af opgaver, der skal ske i rækkefølge — bliver én af dem forsinket, rykker hele projektets slutdato. I NODA-casen er den kritiske vej fx strategimøde 1 → design af eksport- og valutapakke → strategimøde 2. Aktiviteter uden for den kritiske vej har lidt luft (slæk) og kan skubbes uden at vælte tidsplanen."],
+  ["Projektledelse","Hvad er en WBS?","Work Breakdown Structure: at nedbryde projektet i mindre, håndterbare opgaver.","WBS er fundamentet for planlægningen: du splitter den store leverance op i mindre dele, indtil hver del kan estimeres, tildeles en ansvarlig og sættes i Gantt-kortet. Uden en WBS bliver tids- og ressourceestimater gætværk. Det er altså trinnet FØR Gantt-kortet."],
+  ["Projektledelse","Formativ, summativ og generativ evaluering?","Formativ = løbende justering. Summativ = afsluttende måling mod mål. Generativ = læring til fremtiden.","Forskellen er hvornår og hvorfor: formativ sker undervejs og styrer kursen (månedlige møder, følg NPS). Summativ sker til sidst og dømmer resultatet (april 2027, mod målene). Generativ løfter blikket: hvad lærte vi, som andre rådgivere kan bruge fremover (læringsrapporten). Pointen til eksamen: kun summativ er for sent — du opdager problemer, når intet kan ændres."],
+  ["Projektledelse","Hvad er Belbins pointe?","Teamroller: et stærkt team har en balance af forskellige roller — ikke en flok ens typer.","Belbin siger, at folk naturligt indtager bestemte roller (fx koordinator, idémager, specialist, afslutter). Et team af lutter idémagere får intet færdigt; et team af lutter afsluttere mangler nytænkning. Balancen er pointen. I NODA-projektet bruges det til at sikre, at projektgruppen rummer både en der koordinerer, specialisterne og en der får tingene lukket."],
+  ["Projektledelse","Plandrevet vs. forandringsdrevet model?","Plandrevet (vandfald, stage-gate): sekventiel, alt kendt. Forandringsdrevet (scrum, spiral): iterativ, høj usikkerhed.","Plandrevet planlægger alt på forhånd og kører trin for trin — godt når opgaven er kendt og stabil. Forandringsdrevet arbejder i gentagelser og justerer løbende — godt ved høj usikkerhed. Valget følger Stacey-diagrammet: enkelt → plandrevet, komplekst → forandringsdrevet. NODA ligger midt imellem, derfor en fleksibel, delvist iterativ tilgang."],
+  ["Projektledelse","Scrum-rollerne?","Product owner, scrum master og udviklings-/scrumteamet.","Product owner bestemmer hvad og hvorfor (prioriterer behovene). Scrum master fokuserer på hvordan teamet arbejder bedst og fjerner forhindringer. Teamet udfører selve arbejdet. Det er alternativet til den traditionelle organisering (projektejer, styregruppe, projektleder) og passer til iterative udviklingsprojekter — ikke et fastholdelsesforløb i en bank, derfor valgte I det traditionelle."],
+  ["Projektledelse","Hvordan vurderes en risiko?","Sandsynlighed × konsekvens. Prioritér høj/høj først, og lav et beredskab for hver.","Ved at gange sandsynlighed med konsekvens kan du rangordne risici og bruge kræfterne, hvor det betyder mest. I NODA er konkurrent-risikoen høj/høj og derfor vigtigst — den adresseres ved at have pakken klar tidligt. En lav/lav-risiko kan man stort set ignorere. Pensum taler også om mulighedsanalyse: man kan kortlægge positive muligheder på samme måde."],
+  ["Projektledelse","Forebyggelse vs. beredskab?","Forebyggelse mindsker sandsynligheden. Beredskab = planen for, hvis risikoen alligevel indtræffer.","To forskellige greb: forebyggelse arbejder FØR (gør risikoen mindre sandsynlig — fx ved at have eksportpakken klar inden konkurrenten når at byde). Beredskab arbejder EFTER (hvad gør vi, hvis det sker alligevel — fx hvis NODA's UK-planer forsinkes, skifter vi fokus til dansk vækst og ESG)."],
+  ["Projektledelse","Projektsucces vs. projektstyringssucces?","Styringssucces = holdt tid/ressourcer/leverance. Projektsucces = skabte den ønskede værdi.","Det er en klassisk eksamenspointe: man kan godt styre et projekt perfekt (til tiden, på budget) og stadig fejle, hvis værdien udebliver. Omvendt kan et rodet forløb stadig være en projektsucces, hvis målet nås. For NODA: styringssucces = vi holdt planen; projektsucces = NODA blev faktisk fastholdt og udvidede samarbejdet."],
+  ["Projektledelse","Indre vs. ydre styring?","Indre = drevet af egen idé. Ydre = drevet udefra (kunde, krav, marked). NODA-projektet er ydre styret.","Det handler om, hvor projektet kommer fra. Indre styret: virksomheden har selv en idé eller et ønske. Ydre styret: noget udefra tvinger projektet frem. NODA-fastholdelsen er ydre styret — den udspringer af NODA's UK-planer og truslen fra konkurrenter, ikke af bankens egen lyst til et projekt."],
+  ["Projektledelse","De fire kendetegn ved et projekt?","Unikt, tværfagligt, midlertidigt og målrettet.","Et projekt adskiller sig fra almindelig drift ved disse fire: det er unikt (ikke rutine), tværfagligt (flere kompetencer), midlertidigt (har en start og slut) og målrettet (mod et bestemt mål). NODA-fastholdelsen er alle fire: en særlig indsats, på tværs af specialister, over 12 måneder, mod ét klart mål om at beholde kunden."],
+  ["Projektledelse","Hvad er et SMART-mål?","Specifikt, Målbart, Accepteret/Attraktivt, Realistisk og Tidsbestemt.","SMART gør et løst ønske til et brugbart mål. “Hold på NODA” er ikke SMART; “NPS over 70 og engagement udvidet inden for 24 måneder” er. Det er værktøjet bag jeres succeskriterier — hvis eksaminator spørger, hvordan I gjorde målene målbare, er svaret SMART."],
+  ["Projektledelse","De tre typer projektforløb?","Sekventiel (vandfald), iterativ (agil) og spiral.","Sekventiel: faserne kører i fast rækkefølge uden tilbageløb (vandfald). Iterativ: man gentager og forbedrer i runder (scrum, kanban). Spiral: gentagne løkker med fokus på at håndtere risiko undervejs. Valget afhænger af kompleksiteten — jo mere usikkert, jo mere taler det for et iterativt eller spiralt forløb."],
+  // TVÆRGÅENDE
+  ["Tværgående","B2B vs. B2C-salg?","B2B: færre, men større kunder, flere beslutningstagere (købscenter), længere forløb, fokus på relation.","I B2B sælger man til en organisation, ikke en enkelt forbruger. Det betyder ofte et helt købscenter (flere der skal overbevises), større beløb, længere salgscyklus og høj vægt på relation og rådgivning frem for impulskøb. Derfor er modeller som SPIN, behovsafdækning og partnerskab så centrale — det er ikke et hurtigt salg over disken."],
+  ["Tværgående","Hvorfor måler Jyske Bank på møder og NPS?","Indtjening er en konsekvens: møder → tilfredshed → relationer → indtjening. Man måler driverne.","Banken måler bevidst på indsatsen (ca. 75 møder/år pr. rådgiver) og kundetilfredsheden (NPS, mål min. 50) i stedet for direkte på indtjening. Logikken er en årsagskæde: mange gode møder skaber tilfredshed, tilfredshed skaber relationer, relationer skaber indtjening. Måler du kun på indtjening, måler du for sent — driverne kommer først."],
+  ["Tværgående","Hvorfor er relationen en konkurrenceparameter?","Bankprodukter ligner hinanden, og renten er lav — så rådgivningen og relationen gør forskellen.","Rådgiverne beskriver det selv som, at bankprodukter er “som gaver, hvor kun gavepapiret er forskelligt”. Når selve produktet ikke kan differentiere banken, og prisen er presset, bliver den nære, faste relation det, kunden faktisk vælger ud fra. Det er hele fundamentet under Jyske Banks strategi og under jeres oplæg."],
+  ["Tværgående","NODA's kernebehov ved UK-ekspansionen?","Eksportfinansiering, valuta (GBP/EUR, terminskontrakter), driftskredit og ESG-sparring.","Behovene hænger sammen med væksten: driftskredit dækker varelager og perioder, hvor pengene først kommer ind senere; eksportfinansiering og valutaafdækning håndterer risikoen ved at handle i pund og euro; ESG-sparring svarer på de stigende dokumentationskrav fra europæiske kunder. Oven i kommer rådgivning om ejernes private økonomi."],
+  ["Tværgående","Den røde tråd i hele oplægget?","Gør relationen så stærk og proaktiv, at NODA ikke fristes af en konkurrent.","Kan du altid vende tilbage til den ene sætning, står du stærkt — uanset hvad de spørger om. Alt i oplægget tjener den: salgets faser bygger relationen, projektplanen sikrer den proaktive, faste kontakt, og evalueringen holder øje med, at den holder. Eksaminator vil gerne se, at du forstår helheden, ikke bare de enkelte modeller."],
+].map((c,i)=>({id:i, topic:c[0], front:c[1], back:c[2], deep:c[3]}));
+
+const TOPICS = ["Alle","Salg","Projektledelse","Tværgående"];
+const STORE_KEY = "noda_flashcards_v1";
+let known = new Set(), filter = "Alle", hideKnown = false;
+
+function loadProgress(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(raw){ const s=JSON.parse(raw); known=new Set(s.known||[]); hideKnown=!!s.hideKnown; }
+  }catch(e){ /* lagring ikke tilgængelig (fx i app-preview) – kører bare uden */ }
+}
+function saveProgress(){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify({known:[...known], hideKnown})); }
+  catch(e){ /* ignoreres hvis lagring er blokeret */ }
+}
+loadProgress();
+let deck = [], pos = 0, flipped = false;
+
+const el = id => document.getElementById(id);
+const card = el("card");
+
+function buildChips(){
+  const wrap = el("chips");
+  TOPICS.forEach(t=>{
+    const b=document.createElement("button");
+    b.className="chip"; b.textContent=t; b.setAttribute("aria-pressed", t===filter);
+    b.onclick=()=>{ filter=t; rebuild(); [...wrap.children].forEach(c=>c.setAttribute("aria-pressed", c.textContent===filter)); };
+    wrap.appendChild(b);
+  });
+}
+
+function buildDeck(){
+  deck = CARDS.filter(c => (filter==="Alle"||c.topic===filter) && (!hideKnown || !known.has(c.id)));
+}
+
+function rebuild(){ buildDeck(); pos=0; flipped=false; render(); }
+
+function render(){
+  el("knownCount").textContent = known.size;
+  if(deck.length===0){
+    el("total").textContent="0"; el("pos").textContent="0"; el("bar").style.width="0%";
+    el("front").textContent = hideKnown ? "Du kan dem alle i dette filter 🎉" : "Ingen kort her.";
+    el("back").textContent = "Slå “Skjul dem jeg kan” fra, eller vælg et andet emne.";
+    el("ftag").style.visibility="hidden"; el("btag").style.visibility="hidden";
+    card.classList.remove("flipped","is-known");
+    el("flip").disabled=true; el("next").disabled=true; el("prev").disabled=true; el("known").disabled=true;
+    return;
+  }
+  el("flip").disabled=false; el("next").disabled=false; el("prev").disabled=false; el("known").disabled=false;
+  if(pos>=deck.length) pos=deck.length-1;
+  const c = deck[pos];
+  el("ftag").style.visibility="visible"; el("btag").style.visibility="visible";
+  el("ftag").textContent=c.topic; el("ftag").className="tag "+c.topic;
+  el("btag").textContent=c.topic; el("btag").className="tag "+c.topic;
+  el("front").textContent=c.front; el("back").textContent=c.back;
+  el("deeptext").textContent=c.deep||"";
+  el("deep").classList.remove("open"); el("deepbtn").setAttribute("aria-expanded","false");
+  el("pos").textContent=pos+1; el("total").textContent=deck.length;
+  el("bar").style.width=((pos+1)/deck.length*100)+"%";
+  flipped=false; card.classList.remove("flipped");
+  card.classList.toggle("is-known", known.has(c.id));
+  el("known").textContent = known.has(c.id) ? "✓ Kan den – fjern" : "Marker som “kan”";
+  requestAnimationFrame(fitCard);
+}
+
+function flip(){ flipped=!flipped; card.classList.toggle("flipped", flipped); fitCard(); }
+function fitCard(){
+  const face = card.querySelector(flipped ? ".back" : ".front");
+  if(!face) return;
+  // measure full content height of the visible face
+  const prev = face.style.height; face.style.height = "auto";
+  const content = face.scrollHeight;
+  face.style.height = prev;
+  const maxH = Math.max(320, Math.round(window.innerHeight * 0.60));
+  card.style.height = Math.min(Math.max(content, 300), maxH) + "px";
+}
+function go(d){ if(deck.length===0)return; pos=(pos+d+deck.length)%deck.length; render(); }
+function shuffle(){ for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]];} pos=0; render(); }
+function toggleKnown(){
+  const c=deck[pos]; if(!c)return;
+  known.has(c.id)?known.delete(c.id):known.add(c.id);
+  saveProgress();
+  if(hideKnown){ buildDeck(); if(pos>=deck.length)pos=Math.max(0,deck.length-1); render(); }
+  else render();
+}
+
+card.onclick=flip;
+el("deepbtn").addEventListener("click",e=>{
+  e.stopPropagation();
+  const d=el("deep"), open=d.classList.toggle("open");
+  el("deepbtn").setAttribute("aria-expanded", open);
+  fitCard();
+  if(open){ setTimeout(()=>{ card.querySelector(".back").scrollTo({top:d.offsetTop, behavior:"smooth"}); }, 360); }
+});
+card.onkeydown=e=>{ if(e.key===" "||e.key==="Enter"){e.preventDefault();flip();} };
+el("flip").onclick=flip;
+el("next").onclick=()=>go(1);
+el("prev").onclick=()=>go(-1);
+el("shuffle").onclick=shuffle;
+el("known").onclick=toggleKnown;
+el("hideKnown").onchange=e=>{ hideKnown=e.target.checked; saveProgress(); rebuild(); };
+el("hideKnown").checked = hideKnown;
+el("reset").onclick=()=>{
+  if(confirm("Nulstil alle dine “kan”-markeringer?")){ known.clear(); hideKnown=false; el("hideKnown").checked=false; saveProgress(); rebuild(); }
+};
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT")return;
+  if(e.key==="ArrowRight")go(1); else if(e.key==="ArrowLeft")go(-1);
+});
+
+// swipe
+let sx=0,sy=0;
+el("stage").addEventListener("touchstart",e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY;},{passive:true});
+el("stage").addEventListener("touchend",e=>{
+  const dx=e.changedTouches[0].clientX-sx, dy=e.changedTouches[0].clientY-sy;
+  if(Math.abs(dx)>50 && Math.abs(dx)>Math.abs(dy)){ go(dx<0?1:-1); }
+},{passive:true});
+
+buildChips(); rebuild();
+window.addEventListener("resize", fitCard);
+</script>
+</body>
+</html>
